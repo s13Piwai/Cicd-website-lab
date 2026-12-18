@@ -5,15 +5,27 @@ set -euo pipefail
 URL="${1:-http://127.0.0.1:18080}"
 EXPECTED="Welcome to our CI/CD Pipeline"
 
-echo "Testing $URL"
+echo "Waiting for application to become ready..."
 
-body=$(curl --fail --silent --show-error \
-  --retry 10 --retry-connrefused --retry-delay 1 \
-  --retry-max-time 30 --max-time 5 "$URL")
+for attempt in {1..12}; do
 
-if grep -Fq "$EXPECTED" <<< "$body"; then
-    echo "PASS: expected website content found"
-else
-    echo "FAIL: expected website content missing" >&2
-    exit 1
-fi
+    echo "Connection attempt $attempt"
+
+    if body=$(curl -fsS --max-time 5 "$URL"); then
+
+        if grep -Fq "$EXPECTED" <<< "$body"; then
+            echo "PASS: Application is working correctly"
+            exit 0
+        else
+            echo "FAIL: Expected website content not found"
+            exit 1
+        fi
+
+    fi
+
+    sleep 2
+
+done
+
+echo "FAIL: Application did not become ready"
+exit 1
